@@ -3114,13 +3114,6 @@
 
         initHomePopup() {
             try {
-                const popupCooldownMs = 12 * 60 * 60 * 1000;
-                const popupLastShown = parseInt(localStorage.getItem('msc-home-popup-last-shown') || '0', 10);
-                if (popupLastShown && Date.now() - popupLastShown < popupCooldownMs) {
-                    console.log('[HomePopup] Recently shown, skipping');
-                    return;
-                }
-
                 const popupWrap = document.querySelector('[data-home-popup="wrap"]');
                 if (!popupWrap) {
                     console.log('[HomePopup] Popup element not found');
@@ -3318,8 +3311,6 @@
                         defaults: { ease: "power2.in", duration: 0.4 },
                         onComplete: () => {
                             popupWrap.style.display = 'none';
-                            // Store a timestamp so the popup can reappear after a cooldown.
-                            localStorage.setItem('msc-home-popup-last-shown', String(Date.now()));
                         }
                     });
 
