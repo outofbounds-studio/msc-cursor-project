@@ -3421,10 +3421,10 @@
                     }
                 });
 
-                // Show popup after 8 seconds
-                setTimeout(showPopup, 8000);
+                // Show popup after 3 seconds
+                setTimeout(showPopup, 3000);
 
-                console.log('[HomePopup] Popup will show in 8 seconds');
+                console.log('[HomePopup] Popup will show in 3 seconds');
             } catch (error) {
                 utils.handleError('initHomePopup', error);
             }
