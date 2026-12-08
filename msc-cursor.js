@@ -3132,17 +3132,18 @@
 
                 console.log('[HomePopup] Initializing...');
 
-                if (!document.getElementById('msc-home-popup-center')) {
-                    const popupStyle = document.createElement('style');
+                let popupStyle = document.getElementById('msc-home-popup-center');
+                if (!popupStyle) {
+                    popupStyle = document.createElement('style');
                     popupStyle.id = 'msc-home-popup-center';
-                    popupStyle.textContent = [
-                        '.home-popup-stage { position: absolute; left: 50%; top: 50%; width: min(400px, calc(100vw - 2rem)); z-index: 1; }',
-                        '.home-popup-wrap .home-popup-content { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; max-width: none; }',
-                        '.home-popup-wrap .home-popup-image { top: auto; right: 0; bottom: 0; left: auto; margin: 0; }',
-                        '@media screen and (max-width: 479px) { .home-popup-wrap .home-popup-image { display: block; max-width: none; } }'
-                    ].join('\n');
                     document.head.appendChild(popupStyle);
                 }
+                popupStyle.textContent = [
+                    '.home-popup-stage { position: absolute; left: 50%; top: 50%; width: min(400px, calc(100vw - 2rem)); z-index: 1; }',
+                    '.home-popup-wrap .home-popup-content { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; max-width: none; }',
+                    '.home-popup-wrap .home-popup-image { top: auto; right: 0; bottom: 0; left: auto; margin: 0; height: auto; max-height: none; max-width: none; box-sizing: border-box; }',
+                    '@media screen and (max-width: 479px) { .home-popup-wrap .home-popup-image { display: block; max-width: none; } }'
+                ].join('\n');
 
                 // Centre the form. The brochure stays anchored to the form's
                 // bottom-right so it can still slide out from behind.
@@ -3183,29 +3184,47 @@
                     gsap.set(popupOverlay, { opacity: 0 });
                 }
 
-                // The image is a fixed 260px. Match the content height and scale the
-                // width with the photo so it stays in proportion. Keep the same tuck
-                // under the card (content is 400px, the image frame was 360px).
+                // Side by side, the brochure matches the form height and keeps its
+                // proportions. Stacked, it matches the form width. The 40px tuck
+                // is how far the photo stays under the card on desktop.
                 const popupImageTuck = 40;
                 const fitPopupImage = () => {
                     if (!popupImage) return;
                     const photo = popupImage.querySelector('img');
-                    const contentH = popupContent.offsetHeight;
-                    if (!contentH) return;
+                    const cw = popupContent.offsetWidth;
+                    const ch = popupContent.offsetHeight;
+                    if (!cw || !ch) return;
 
-                    popupImage.style.height = contentH + 'px';
+                    const stacked = window.matchMedia('(max-width: 767px)').matches;
+                    popupImage.style.boxSizing = 'border-box';
 
-                    const desktop = window.matchMedia('(min-width: 768px)').matches;
-                    if (desktop && photo && photo.naturalWidth && photo.naturalHeight) {
-                        const ratio = photo.naturalWidth / photo.naturalHeight;
-                        popupImage.style.maxWidth = 'none';
-                        popupImage.style.width = Math.round(contentH * ratio) + 'px';
+                    if (stacked) {
+                        popupImage.style.width = cw + 'px';
+                        popupImage.style.minWidth = cw + 'px';
+                        popupImage.style.maxWidth = cw + 'px';
+                        popupImage.style.height = ch + 'px';
+                        popupImage.style.minHeight = '';
+                        popupImage.style.maxHeight = 'none';
                     } else {
-                        popupImage.style.maxWidth = '';
-                        popupImage.style.width = '';
+                        popupImage.style.height = ch + 'px';
+                        popupImage.style.minHeight = ch + 'px';
+                        popupImage.style.maxHeight = ch + 'px';
+                        popupImage.style.minWidth = '0';
+                        popupImage.style.maxWidth = 'none';
+
+                        let iw = cw;
+                        if (photo && photo.naturalWidth && photo.naturalHeight) {
+                            iw = Math.round(ch * (photo.naturalWidth / photo.naturalHeight));
+                        }
+                        const maxPair = Math.max(cw + 120, window.innerWidth - 32);
+                        const maxIw = maxPair - cw + popupImageTuck;
+                        if (iw > maxIw && maxIw > popupImageTuck) iw = Math.round(maxIw);
+                        popupImage.style.width = iw + 'px';
                     }
 
                     if (photo) {
+                        photo.style.position = 'absolute';
+                        photo.style.inset = '0';
                         photo.style.width = '100%';
                         photo.style.height = '100%';
                         photo.style.objectFit = 'cover';
@@ -3237,18 +3256,11 @@
 
                     const desktop = window.matchMedia('(min-width: 768px)').matches;
                     if (desktop) {
-                        let iw = popupImage.offsetWidth;
-                        const maxPair = Math.max(cw + 120, window.innerWidth - 32);
-                        const maxIw = maxPair - cw + popupImageTuck;
-                        if (iw > maxIw && maxIw > popupImageTuck) {
-                            popupImage.style.width = Math.round(maxIw) + 'px';
-                            iw = popupImage.offsetWidth;
-                        }
+                        const iw = popupImage.offsetWidth;
                         imageX = desktopImageShift();
                         const overhang = Math.max(0, -(cw - iw + imageX));
                         stageX = overhang / 2;
                     } else {
-                        popupImage.style.width = cw + 'px';
                         let peel = getMobileImageRevealTravelPx();
                         const maxPeel = Math.max(0, window.innerHeight - 32 - ch);
                         peel = Math.min(peel, maxPeel);
@@ -3328,7 +3340,10 @@
                     popupWrap.setAttribute('data-home-popup-active', 'true');
                     popupWrap.classList.add('is-active');
 
-                    popupShowTween = gsap.timeline({ defaults: { ease: 'power2.out' } });
+                    popupShowTween = gsap.timeline({
+                        defaults: { ease: 'power2.out' },
+                        onComplete: () => applySettledLayout()
+                    });
 
                     if (popupOverlay) {
                         popupShowTween.to(popupOverlay, { opacity: 1, duration: 0.45 }, 0);
@@ -3475,17 +3490,26 @@
                 };
                 document.addEventListener('keydown', handleEscape);
 
+                let fittingPopup = false;
                 const applySettledLayout = () => {
+                    if (fittingPopup) return;
                     if (!popupWrap.classList.contains('is-active')) return;
                     if (popupShowTween && popupShowTween.isActive()) return;
+                    fittingPopup = true;
                     const settled = layoutPopup();
                     gsap.set(popupStage, { x: settled.stageX, y: settled.stageY });
                     if (popupImage && settled.showImage) {
                         gsap.set(popupImage, { x: settled.imageX, y: settled.imageY });
                     }
+                    fittingPopup = false;
                 };
 
                 window.addEventListener('resize', applySettledLayout);
+
+                if (window.ResizeObserver) {
+                    const popupResize = new ResizeObserver(applySettledLayout);
+                    popupResize.observe(popupContent);
+                }
 
                 if (popupImage) {
                     const photo = popupImage.querySelector('img');
