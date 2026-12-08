@@ -3140,8 +3140,12 @@
                 }
                 popupStyle.textContent = [
                     '.home-popup-stage { position: absolute; left: 50%; top: 50%; width: min(400px, calc(100vw - 2rem)); z-index: 1; }',
-                    '.home-popup-wrap .home-popup-content { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; max-width: none; }',
+                    '.home-popup-wrap .home-popup-content { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; max-width: none; box-sizing: border-box; }',
                     '.home-popup-wrap .home-popup-image { top: auto; right: 0; bottom: 0; left: auto; margin: 0; height: auto; max-height: none; max-width: none; box-sizing: border-box; }',
+                    '@media screen and (min-width: 768px) {',
+                    '  .home-popup-stage { width: min(500px, calc(100vw - 2rem)); }',
+                    '  .home-popup-wrap .home-popup-content { min-height: 300px; }',
+                    '}',
                     '@media screen and (max-width: 479px) { .home-popup-wrap .home-popup-image { display: block; max-width: none; } }'
                 ].join('\n');
 
