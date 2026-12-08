@@ -3130,39 +3130,56 @@
                     return;
                 }
 
-                const isMobilePopupImageReveal = window.matchMedia("(max-width: 767px)").matches;
-
                 console.log('[HomePopup] Initializing...');
 
-                // Set initial state - hidden, positioned off-screen bottom-right
-                // Set initial active state to false (for CSS transitions)
+                if (!document.getElementById('msc-home-popup-center')) {
+                    const popupStyle = document.createElement('style');
+                    popupStyle.id = 'msc-home-popup-center';
+                    popupStyle.textContent = [
+                        '.home-popup-stage { position: absolute; left: 50%; top: 50%; width: min(400px, calc(100vw - 2rem)); z-index: 1; }',
+                        '.home-popup-wrap .home-popup-content { position: relative; top: auto; right: auto; bottom: auto; left: auto; width: 100%; max-width: none; }',
+                        '.home-popup-wrap .home-popup-image { top: auto; right: 0; bottom: 0; left: auto; margin: 0; }'
+                    ].join('\n');
+                    document.head.appendChild(popupStyle);
+                }
+
+                // Centre the form. The brochure stays anchored to the form's
+                // bottom-right so it can still slide out from behind.
+                let popupStage = popupWrap.querySelector('.home-popup-stage');
+                if (!popupStage) {
+                    popupStage = document.createElement('div');
+                    popupStage.className = 'home-popup-stage';
+                    if (popupImage) popupStage.appendChild(popupImage);
+                    popupStage.appendChild(popupContent);
+                    popupWrap.appendChild(popupStage);
+                }
+
+                const risePx = 24;
+
                 popupWrap.setAttribute('data-home-popup-active', 'false');
                 popupWrap.classList.remove('is-active');
-                
+                popupStage.style.overflow = 'hidden';
+
                 gsap.set(popupWrap, {
                     display: 'block',
                     opacity: 0,
                     pointerEvents: 'none'
                 });
 
-                gsap.set(popupContent, {
-                    x: '100%',
-                    y: '100%',
-                    transformOrigin: 'bottom right'
+                gsap.set(popupStage, {
+                    xPercent: -50,
+                    yPercent: -50,
+                    x: 0,
+                    y: risePx,
+                    opacity: 0
                 });
 
                 if (popupImage) {
-                    gsap.set(popupImage, {
-                        x: '100%',
-                        y: '100%',
-                        transformOrigin: 'bottom right'
-                    });
+                    gsap.set(popupImage, { x: 0, y: 0 });
                 }
 
                 if (popupOverlay) {
-                    gsap.set(popupOverlay, {
-                        opacity: 0
-                    });
+                    gsap.set(popupOverlay, { opacity: 0 });
                 }
 
                 // The image is a fixed 260px. Match the content height and scale the
@@ -3195,6 +3212,58 @@
                     }
                 };
                 const desktopImageShift = () => -(popupContent.offsetWidth - popupImageTuck);
+
+                const imageIsVisible = () => {
+                    if (!popupImage) return false;
+                    return window.getComputedStyle(popupImage).display !== 'none';
+                };
+
+                // Settled position: brochure out from behind the form, and the
+                // pair shifted so the finished group stays in the centre.
+                const layoutPopup = () => {
+                    fitPopupImage();
+                    const showImage = imageIsVisible();
+                    const cw = popupContent.offsetWidth;
+                    const ch = popupContent.offsetHeight;
+                    let stageX = 0;
+                    let stageY = 0;
+                    let imageX = 0;
+                    let imageY = 0;
+
+                    if (!showImage) {
+                        return { stageX, stageY, imageX, imageY, showImage };
+                    }
+
+                    const desktop = window.matchMedia('(min-width: 768px)').matches;
+                    if (desktop) {
+                        let iw = popupImage.offsetWidth;
+                        const maxPair = Math.max(cw + 120, window.innerWidth - 32);
+                        const maxIw = maxPair - cw + popupImageTuck;
+                        if (iw > maxIw && maxIw > popupImageTuck) {
+                            popupImage.style.width = Math.round(maxIw) + 'px';
+                            iw = popupImage.offsetWidth;
+                        }
+                        imageX = desktopImageShift();
+                        const overhang = Math.max(0, -(cw - iw + imageX));
+                        stageX = overhang / 2;
+                    } else {
+                        if (popupImage.offsetWidth > cw) {
+                            popupImage.style.width = cw + 'px';
+                        }
+                        let peel = getMobileImageRevealTravelPx();
+                        const maxPeel = Math.max(0, window.innerHeight - 32 - ch);
+                        peel = Math.min(peel, maxPeel);
+                        imageY = -peel;
+                        stageY = peel / 2;
+                    }
+
+                    return { stageX, stageY, imageX, imageY, showImage };
+                };
+
+                const imageRestX = () => {
+                    if (!popupImage || !imageIsVisible()) return 0;
+                    return Math.max(0, popupImage.offsetWidth - popupContent.offsetWidth);
+                };
 
                 /** Pixels to translate .home-popup-image up on mobile (negative y). */
                 const getMobileImageRevealTravelPx = () => {
@@ -3238,123 +3307,117 @@
                     return Math.min(Math.max(1, peel), contentH);
                 };
 
-                // Function to show popup
+                let popupShowTween = null;
+
+                // Scrim, then the form rises into the centre. Once it has landed,
+                // the brochure slides out from behind and the pair eases back to centre.
                 const showPopup = () => {
-                    console.log('[HomePopup] Showing popup after 7 seconds');
-                    fitPopupImage();
-                    
-                    // Add active class for CSS transitions (like feature pills)
+                    console.log('[HomePopup] Showing popup');
+                    const settled = layoutPopup();
+                    const restX = imageRestX();
+
+                    popupStage.style.overflow = 'hidden';
+                    gsap.set(popupStage, {
+                        xPercent: -50,
+                        yPercent: -50,
+                        x: 0,
+                        y: risePx,
+                        opacity: 0
+                    });
+                    if (popupImage) gsap.set(popupImage, { x: restX, y: 0 });
+
                     popupWrap.setAttribute('data-home-popup-active', 'true');
                     popupWrap.classList.add('is-active');
-                    
-                    const tl = gsap.timeline({
-                        defaults: { ease: "power2.out", duration: 0.6 }
-                    });
 
-                    // Show overlay
+                    popupShowTween = gsap.timeline({ defaults: { ease: 'power2.out' } });
+
                     if (popupOverlay) {
-                        tl.to(popupOverlay, {
-                            opacity: 1,
-                            duration: 0.4
-                        }, 0);
+                        popupShowTween.to(popupOverlay, { opacity: 1, duration: 0.45 }, 0);
                     }
 
-                    // Show wrapper
-                    tl.to(popupWrap, {
+                    popupShowTween.to(popupWrap, {
                         opacity: 1,
                         pointerEvents: 'auto',
                         duration: 0.3
+                    }, 0.05);
+
+                    popupShowTween.to(popupStage, {
+                        y: 0,
+                        opacity: 1,
+                        duration: 0.7
                     }, 0.1);
 
-                    // Animate content (and image under it) in from bottom-right
-                    tl.to(popupContent, {
-                        x: 0,
-                        y: 0,
-                        duration: 0.7,
-                        ease: "back.out(1.2)"
-                    }, 0.2);
-
-                    if (popupImage) {
-                        tl.to(popupImage, {
-                            x: 0,
-                            y: 0,
-                            duration: 0.7,
-                            ease: "back.out(1.2)"
-                        }, 0.2);
-
-                        // On phone: travel = overlap of content/image in the viewport, at least the
-                        // image’s rendered height, and optionally content minus last block (e.g. form).
-                        // Optional override: data-home-popup-reveal-travel-px="420" on the wrap.
-                        tl.to(popupImage, isMobilePopupImageReveal
-                            ? {
-                                y: () => -getMobileImageRevealTravelPx(),
-                                duration: 0.65,
-                                ease: "power2.inOut"
-                            }
-                            : {
-                                x: () => desktopImageShift(),
-                                duration: 0.65,
-                                ease: "power2.inOut"
-                            });
+                    if (settled.showImage && (settled.stageX || settled.stageY || settled.imageX || settled.imageY)) {
+                        popupShowTween.to(popupStage, {
+                            x: settled.stageX,
+                            y: settled.stageY,
+                            duration: 0.65,
+                            ease: 'power2.inOut'
+                        });
+                        popupShowTween.to(popupImage, {
+                            x: settled.imageX,
+                            y: settled.imageY,
+                            duration: 0.65,
+                            ease: 'power2.inOut'
+                        }, '<');
+                        popupShowTween.add(() => {
+                            popupStage.style.overflow = 'visible';
+                        }, '<0.05');
+                    } else {
+                        popupShowTween.add(() => {
+                            popupStage.style.overflow = 'visible';
+                        });
                     }
                 };
 
-                // Function to hide popup
+                // Tuck the brochure back, then drop and fade the form.
                 const hidePopup = () => {
                     console.log('[HomePopup] Hiding popup');
-                    
-                    // Remove active class for CSS transitions
+                    if (popupShowTween) popupShowTween.kill();
+
                     popupWrap.setAttribute('data-home-popup-active', 'false');
                     popupWrap.classList.remove('is-active');
-                    
+
+                    const restX = imageRestX();
                     const tl = gsap.timeline({
-                        defaults: { ease: "power2.in", duration: 0.4 },
+                        defaults: { ease: 'power2.in' },
                         onComplete: () => {
                             popupWrap.style.display = 'none';
+                            popupStage.style.overflow = 'hidden';
                         }
                     });
 
-                    // Tuck image back under content (if it was revealed), then fly both out together
-                    if (popupImage) {
+                    if (popupImage && imageIsVisible()) {
                         tl.to(popupImage, {
+                            x: restX,
+                            y: 0,
+                            duration: 0.35,
+                            ease: 'power2.inOut'
+                        });
+                        tl.to(popupStage, {
                             x: 0,
                             y: 0,
                             duration: 0.35,
-                            ease: "power2.inOut"
-                        });
+                            ease: 'power2.inOut'
+                        }, '<');
                     }
 
-                    const flyOutStart = popupImage ? ">" : 0;
-                    tl.to(popupContent, {
-                        x: "100%",
-                        y: "100%",
-                        duration: 0.5,
-                        ease: "power2.in"
-                    }, flyOutStart);
+                    tl.to(popupStage, {
+                        y: risePx,
+                        opacity: 0,
+                        duration: 0.45,
+                        ease: 'power2.in'
+                    });
 
-                    if (popupImage) {
-                        tl.to(popupImage, {
-                            x: "100%",
-                            y: "100%",
-                            duration: 0.5,
-                            ease: "power2.in"
-                        }, "<");
-                    }
-
-                    // Hide overlay
                     if (popupOverlay) {
-                        tl.to(popupOverlay, {
-                            opacity: 0,
-                            duration: 0.3
-                        }, 0.1);
+                        tl.to(popupOverlay, { opacity: 0, duration: 0.35 }, '<');
                     }
 
-                    // Hide wrapper
                     tl.to(popupWrap, {
                         opacity: 0,
                         pointerEvents: 'none',
                         duration: 0.3
-                    }, 0.2);
+                    }, '<0.05');
                 };
 
                 // Close button handler with hover animation
@@ -3413,13 +3476,24 @@
                 };
                 document.addEventListener('keydown', handleEscape);
 
-                window.addEventListener('resize', () => {
+                const applySettledLayout = () => {
                     if (!popupWrap.classList.contains('is-active')) return;
-                    fitPopupImage();
-                    if (popupImage && !window.matchMedia('(max-width: 767px)').matches) {
-                        gsap.set(popupImage, { x: desktopImageShift() });
+                    if (popupShowTween && popupShowTween.isActive()) return;
+                    const settled = layoutPopup();
+                    gsap.set(popupStage, { x: settled.stageX, y: settled.stageY });
+                    if (popupImage && settled.showImage) {
+                        gsap.set(popupImage, { x: settled.imageX, y: settled.imageY });
                     }
-                });
+                };
+
+                window.addEventListener('resize', applySettledLayout);
+
+                if (popupImage) {
+                    const photo = popupImage.querySelector('img');
+                    if (photo && !photo.complete) {
+                        photo.addEventListener('load', applySettledLayout, { once: true });
+                    }
+                }
 
                 // Show popup after 3 seconds
                 setTimeout(showPopup, 3000);
