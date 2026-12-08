@@ -3195,6 +3195,11 @@
                 const fitPopupImage = () => {
                     if (!popupImage) return;
                     const photo = popupImage.querySelector('img');
+                    const radius = getComputedStyle(popupContent).borderRadius;
+                    popupImage.style.borderRadius = radius;
+                    popupImage.style.overflow = 'clip';
+                    if (photo) photo.style.borderRadius = radius;
+
                     const bounds = popupContent.getBoundingClientRect();
                     const cw = bounds.width;
                     const ch = bounds.height;
