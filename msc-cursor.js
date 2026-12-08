@@ -3442,16 +3442,17 @@
                 // Close button handler with hover animation
                 if (popupClose) {
                     // Set initial state for hover animation
+                    // The icon is already turned -45deg so it reads as an X.
+                    // A further quarter turn stays an X. 90deg lands on a plus.
                     gsap.set(popupClose, {
-                        transformOrigin: 'center center'
+                        transformOrigin: 'center center',
+                        rotation: -45
                     });
 
-                    // Hover animation (similar to feature pills close button)
-                    // Use force3D and overwrite to ensure GSAP overrides CSS transitions
                     popupClose.addEventListener('mouseenter', () => {
                         gsap.to(popupClose, {
                             scale: 1.1,
-                            rotation: 90,
+                            rotation: 45,
                             duration: 0.3,
                             ease: "power2.out",
                             force3D: true,
@@ -3462,7 +3463,7 @@
                     popupClose.addEventListener('mouseleave', () => {
                         gsap.to(popupClose, {
                             scale: 1,
-                            rotation: 0,
+                            rotation: -45,
                             duration: 0.3,
                             ease: "power2.out",
                             force3D: true,
