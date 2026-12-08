@@ -3191,8 +3191,9 @@
                 const fitPopupImage = () => {
                     if (!popupImage) return;
                     const photo = popupImage.querySelector('img');
-                    const cw = popupContent.offsetWidth;
-                    const ch = popupContent.offsetHeight;
+                    const bounds = popupContent.getBoundingClientRect();
+                    const cw = bounds.width;
+                    const ch = bounds.height;
                     if (!cw || !ch) return;
 
                     const stacked = window.matchMedia('(max-width: 767px)').matches;
