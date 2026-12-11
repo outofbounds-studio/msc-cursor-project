@@ -2455,12 +2455,16 @@
 
                             if (inputs[0].type === 'radio') {
                                 return checkedCount >= 1;
+                            } else if (inputs.length === 1) {
+                                // A lone checkbox is optional unless it is marked required
+                                // or the group sets min. Groups of checkboxes, such as the
+                                // contact form services, keep the min/max rule below.
+                                const mustCheck = inputs[0].required || radioCheckGroup.hasAttribute('min');
+                                if (!mustCheck) return true;
+                                const requiredMin = parseInt(radioCheckGroup.getAttribute('min'), 10) || 1;
+                                return checkedCount >= requiredMin;
                             } else {
-                                if (inputs.length === 1) {
-                                    return inputs[0].checked;
-                                } else {
-                                    return checkedCount >= min && checkedCount <= max;
-                                }
+                                return checkedCount >= min && checkedCount <= max;
                             }
                         } else {
                             const input = fieldGroup.querySelector('input, textarea, select');
