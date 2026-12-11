@@ -3150,7 +3150,10 @@
                     '  .home-popup-stage { width: min(500px, calc(100vw - 2rem)); }',
                     '  .home-popup-wrap .home-popup-content { min-height: 350px; }',
                     '}',
-                    '@media screen and (max-width: 479px) { .home-popup-wrap .home-popup-image { display: block; max-width: none; } }'
+                    '@media screen and (max-width: 479px) { .home-popup-wrap .home-popup-image { display: block; max-width: none; } }',
+                    '@media screen and (max-width: 767px) {',
+                    '  .home-popup-stage.is-stacked { -webkit-overflow-scrolling: touch; }',
+                    '}'
                 ].join('\n');
 
                 // Centre the form. The brochure stays anchored to the form's
@@ -3213,13 +3216,22 @@
                     popupImage.style.boxSizing = 'border-box';
 
                     if (stacked) {
-                        popupImage.style.width = cw + 'px';
-                        popupImage.style.minWidth = cw + 'px';
-                        popupImage.style.maxWidth = cw + 'px';
-                        popupImage.style.height = ch + 'px';
-                        popupImage.style.minHeight = '';
-                        popupImage.style.maxHeight = 'none';
+                        // A same-height image sits behind the form. Once the form
+                        // fills the screen that image is covered, so keep a band
+                        // of the brochure above it instead.
+                        const room = window.innerHeight - 32 - ch;
+                        const strip = room >= 96 ? Math.min(160, Math.round(room)) : 120;
+                        popupImage.style.position = 'relative';
+                        popupImage.style.inset = 'auto';
+                        popupImage.style.width = '100%';
+                        popupImage.style.minWidth = '0';
+                        popupImage.style.maxWidth = 'none';
+                        popupImage.style.height = strip + 'px';
+                        popupImage.style.minHeight = strip + 'px';
+                        popupImage.style.maxHeight = strip + 'px';
                     } else {
+                        popupImage.style.position = 'absolute';
+                        popupImage.style.inset = '';
                         popupImage.style.height = ch + 'px';
                         popupImage.style.minHeight = ch + 'px';
                         popupImage.style.maxHeight = ch + 'px';
@@ -3269,20 +3281,34 @@
                     }
 
                     const desktop = window.matchMedia('(min-width: 768px)').matches;
+                    let pinTop = false;
                     if (desktop) {
+                        popupStage.classList.remove('is-stacked');
+                        popupStage.style.maxHeight = '';
+                        popupStage.style.overflowY = '';
+                        gsap.set(popupStage, { yPercent: -50, top: '50%' });
                         const iw = popupImage.offsetWidth;
                         imageX = desktopImageShift();
                         const overhang = Math.max(0, -(cw - iw + imageX));
                         stageX = overhang / 2;
                     } else {
-                        let peel = getMobileImageRevealTravelPx();
-                        const maxPeel = Math.max(0, window.innerHeight - 32 - ch);
-                        peel = Math.min(peel, maxPeel);
-                        imageY = -peel;
-                        stageY = peel / 2;
+                        popupStage.classList.add('is-stacked');
+                        const room = window.innerHeight - 32 - ch;
+                        pinTop = room < 96;
+                        imageY = 0;
+                        stageY = 0;
+                        if (pinTop) {
+                            popupStage.style.maxHeight = (window.innerHeight - 32) + 'px';
+                            popupStage.style.overflowY = 'auto';
+                            gsap.set(popupStage, { yPercent: 0, top: '1rem' });
+                        } else {
+                            popupStage.style.maxHeight = '';
+                            popupStage.style.overflowY = '';
+                            gsap.set(popupStage, { yPercent: -50, top: '50%' });
+                        }
                     }
 
-                    return { stageX, stageY, imageX, imageY, showImage };
+                    return { stageX, stageY, imageX, imageY, showImage, pinTop };
                 };
 
                 const imageRestX = () => {
@@ -3341,10 +3367,11 @@
                     const settled = layoutPopup();
                     const restX = imageRestX();
 
-                    popupStage.style.overflow = 'hidden';
+                    popupStage.style.overflow = settled.pinTop ? 'auto' : 'hidden';
                     gsap.set(popupStage, {
                         xPercent: -50,
-                        yPercent: -50,
+                        yPercent: settled.pinTop ? 0 : -50,
+                        top: settled.pinTop ? '1rem' : '50%',
                         x: 0,
                         y: risePx,
                         opacity: 0
@@ -3389,11 +3416,11 @@
                             ease: 'power2.inOut'
                         }, '<');
                         popupShowTween.add(() => {
-                            popupStage.style.overflow = 'visible';
+                            popupStage.style.overflow = settled.pinTop ? 'auto' : 'visible';
                         }, '<0.05');
                     } else {
                         popupShowTween.add(() => {
-                            popupStage.style.overflow = 'visible';
+                            popupStage.style.overflow = settled.pinTop ? 'auto' : 'visible';
                         });
                     }
                 };
